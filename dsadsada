@@ -890,7 +890,7 @@ return {
 						{ kind = "switch", title = "Player Chams", key = "Player / Player ESP / Player Chams", value = false },
 						{ kind = "switch", title = "Player Name and Health", key = "Player / Player ESP / Player Name and Health", value = false },
 						{ kind = "switch", title = "Team Check", key = "Player / Player ESP / Team Check", value = false },
-						{ kind = "switch", title = "Dead Check", key = "Player / Player ESP / Dead Check", value = false },
+						{ kind = "switch", title = "Dead Check", key = "Player / Player ESP / Dead Check", value = true },
 						{ kind = "slider", title = "Chams Opacity", key = "Player / Player ESP / Chams Opacity", value = 28, min = 0, max = 100, step = 1 },
 						{ kind = "switch", title = "Disable Reach in Goalkeeper Box", key = "Player / Player ESP / Disable Reach in Goalkeeper Box", value = false },
 						{ kind = "switch", title = "Kick Inside Goalkeeper Box", key = "Player / Player ESP / Kick Inside Goalkeeper Box", value = false, hint = "Allows you to kick inside own goalkeeper box." },
@@ -1149,7 +1149,7 @@ return {
 					rows = {
 						{ kind = "switch", title = "Suspicious Player Alerts", key = "AeroGuard / Player Alerts / Suspicious Player Alerts", value = false, hint = "(CURRENTLY IN BETA DO NOT EXPECT RESULTS TO BE 100% ACCURATE THIS CAN BE WRONG.)" },
 						{ kind = "switch", title = "Flag My Player Too", key = "AeroGuard / Player Alerts / Flag My Player Too", value = false, hint = "Include your player in reach, speed, and flying alerts." },
-						{ kind = "switch", title = "Send Detections to Webhook", key = "AeroGuard / Player Alerts / Send Detections to Webhook", value = false },
+						{ kind = "switch", title = "Send Detections to Webhook", key = "AeroGuard / Player Alerts / Send Detections to Webhook", value = true },
 						{ kind = "field", title = "Discord Webhook", key = "AeroGuard / Player Alerts / Discord Webhook", value = "", placeholder = "Not connected", hint = "Blank uses the main logs webhook." },
 					},
 				},
@@ -2391,7 +2391,6 @@ Palette("Crimson", "100d0f", "21171b", "f3e6e9", "f05264")
 Palette("Afterglow", "100d12", "211722", "f4e7f0", "f080bf")
 Palette("Christmas", "0c1712", "1b2a21", "eff7f1", "d95763")
 Palette("Black & Yellow", "080808", "141414", "fffbe6", "ffd600")
-Palette("Jxngle", "060606", "151010", "f5f5f5", "e50914")
 
 -- Semantic colors keep custom themes compatible with the component palette.
 for name, theme in pairs(VexUI.Themes) do
@@ -2416,32 +2415,6 @@ end
 
 -- Keep Dark as a compatible name for the monochrome preset.
 do
-    -- JXNGLE_THEME_OVERRIDE
-    do
-        local theme = VexUI.Themes["Jxngle"]
-        if theme then
-            theme.Background = Color3.fromHex("050505")
-            theme.SideBar = Color3.fromHex("0a0a0a")
-            theme.ElementColor = Color3.fromHex("141010")
-            theme.CardHeader = Color3.fromHex("1d1214")
-            theme.NavSelected = Color3.fromHex("2b0b0e")
-            theme.NavHover = Color3.fromHex("1a1314")
-            theme.Control = Color3.fromHex("1e1516")
-            theme.Outline = Color3.fromHex("3a1518")
-            theme.ControlOutline = Color3.fromHex("4a181d")
-            theme.Text = Color3.fromHex("f5f5f5")
-            theme.IconColor = Color3.fromHex("f5f5f5")
-            theme.ToolbarIcon = Color3.fromHex("d7d7d7")
-            theme.NavIcon = Color3.fromHex("bdbdbd")
-            theme.Muted = Color3.fromHex("a3a3a3")
-            theme.Accent = Color3.fromHex("e50914")
-            theme.Placeholder = Color3.fromHex("0c0c0c")
-            theme.GlassPanel = Color3.fromHex("1a1112")
-            theme.GlassEdge = Color3.fromHex("3f171b")
-            theme.Slider = {Track = Color3.fromHex("3a1518"), ValueText = Color3.fromHex("ff2a35")}
-            theme.Tab = {Background = Color3.fromHex("2a0a0c")}
-        end
-    end
     local dark = VexUI.Themes.Dark
     dark.BrandDot = dark.Text
     dark.CardHeader = Style.gray(45)
@@ -3527,7 +3500,7 @@ function VexUI:StartupLoader(config)
     for _,path in logo:GetChildren() do
         if path:IsA("Path2D") then path.ZIndex=5 path.Color3=theme.Text end
     end
-    make("TextLabel", {Text=config.Name or "Jxngle", Position=UDim2.fromOffset(76,20),
+    make("TextLabel", {Text=config.Name or "AERO", Position=UDim2.fromOffset(76,20),
         Size=UDim2.new(1,-198,0,44), BackgroundTransparency=1, Font=Enum.Font.BuilderSansExtraBold,
         TextSize=25, TextTruncate=Enum.TextTruncate.AtEnd, TextColor3=theme.Text,
         TextXAlignment=Enum.TextXAlignment.Left, ZIndex=4}, card)
@@ -3618,7 +3591,7 @@ function UI:_BuildWindow(Config, startup)
     if startup then startup:Stage("Loading modules",0.5,"Applying features and controls") end
     local windowBackgroundTransparency = 0.105
     local Window = {
-        Name = Config.Name or "Jxngle",
+        Name = Config.Name or "AERO",
         Language = VexUI.Language,
         Layout = Config.Layout or "Compact",
         SetupMode = Config.SetupMode or "emulation",
@@ -5563,7 +5536,7 @@ function UI:_BuildWindow(Config, startup)
         function Tab.RenderNavigation(selected)
             if selected~=nil then Tab.Selected=selected end
             if Window.NavigationStyle == "Adaptive" then Window:PaintDockTab(Tab); return end
-            TabTitle.Text=Tab.Selected and not Config.SidebarHome and ("│ "..Tab.Title) or Tab.Title
+            TabTitle.Text=Tab.Title
             if Tab.HomeIndicator then Tab.HomeIndicator.Visible=Tab.Selected end
             Utility:TweenObject(TabBack,{BackgroundTransparency=Config.SidebarHome and (Tab.Hovered and 0.9 or Tab.Selected and 0.94 or 0.97) or (Tab.Selected and 0.86 or Tab.Hovered and 0.95 or 1)},0.12)
             Utility:TweenObject(TabBack.UIStroke,{Transparency=Config.SidebarHome and (Tab.Hovered and 0.65 or Tab.Selected and 0.75 or 0.9) or (Tab.Selected and 0.78 or Tab.Hovered and 0.92 or 1)},0.12)
@@ -5571,7 +5544,7 @@ function UI:_BuildWindow(Config, startup)
             VexUI:AddThemeObject(TabTitle,{TextColor3=Tab.Selected and "Text" or "Muted"})
             Utility:TweenObject(TabTitle,{TextTransparency=Tab.Selected and 0 or Tab.Hovered and 0 or 0.12},0.12)
             if TabIcon then
-                VexUI:AddThemeObject(TabIcon,{ImageColor3=Tab.Selected and "Accent" or "IconColor"})
+                VexUI:AddThemeObject(TabIcon,{ImageColor3=Tab.Selected and "Text" or "Tab.IconColor|IconColor"})
                 Utility:TweenObject(TabIcon,{ImageTransparency=Tab.Selected and 0 or Tab.Hovered and 0.1 or 0.35},0.12)
             end
         end
@@ -5589,7 +5562,7 @@ function UI:_BuildWindow(Config, startup)
             if Window.NavigationStyle=="Adaptive" then
                 Tab.HomeIndicator=VexUI:Create("Frame",{
                     Name="Current",Parent=TabBack,AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.new(1,-12,.5,0),Size=UDim2.fromOffset(5,5),Visible=false,
+                    Position=UDim2.new(0,3,.5,0),Size=UDim2.fromOffset(3,16),Visible=false,
                     ZIndex=206,ThemeID={BackgroundColor3="Accent"},
                 },{VexUI:Create("UICorner",{CornerRadius=UDim.new(1,0)})})
             end
@@ -5924,32 +5897,21 @@ function UI:_BuildWindow(Config, startup)
                 ZIndex = 25,
             })
             local Title, Desc = Utility:ElText(Inner, Button.Title, Button.Desc, "Button")
-            Inner.Size = UDim2.new(1,-68,0,0)
+            Inner.Size = UDim2.new(1,-48,0,0)
             Inner.AnchorPoint = Vector2.new(0,0.5)
             Inner.Position = UDim2.fromScale(0,0.5)
-            if not Button.Icon then
-                local cap=Style.frame(ButtonFrame, "Action",0,0,42,27,Style.gray(248),0,7)
-                cap.AnchorPoint=Vector2.new(1,.5)
-                cap.Position=UDim2.new(1,-12,.5,0)
-                cap.ZIndex=19
-                local mark=Style.icon(cap,"arrowUpRight",12,5,17,Style.dark,1.9)
-                mark.ZIndex=20
-                for _,path in mark:GetChildren() do path.ZIndex=20 end
-            end
-
-            local Icon
-            if Button.Icon then
-                Icon = VexUI:Create("ImageLabel", {
-                    AnchorPoint = Vector2.new(.96, 0.5),
-                    Image = GetIcon(Button.Icon),
-                    BackgroundTransparency = 1,
-                    Position = UDim2.new(.96, 0, 0.5, 0),
-                    Size = UDim2.new(0, 16, 0, 16),
-                    ZIndex = 16,
-                    Parent = ButtonFrame,
-                    ThemeID = { ImageColor3 = "Button.IconColor|Muted"}
-                })
-            end
+            local cap = VexUI:Create("Frame", {
+                Name = "Action", Parent = ButtonFrame, BorderSizePixel = 0,
+                AnchorPoint = Vector2.new(1,0.5), Position = UDim2.new(1,-10,0.5,0),
+                Size = UDim2.fromOffset(26,26), ZIndex = 19,
+                BackgroundTransparency = 0.92, ThemeID = {BackgroundColor3 = "Text"},
+            }, {VexUI:Create("UICorner", {CornerRadius = UDim.new(0,7)})})
+            VexUI:Create("ImageLabel", {
+                Parent = cap, Image = GetIcon(Button.Icon or "arrow-up-right"),
+                BackgroundTransparency = 1, Position = UDim2.fromOffset(5,5),
+                Size = UDim2.fromOffset(16,16), ZIndex = 20,
+                ThemeID = {ImageColor3 = "Button.IconColor|Text"},
+            })
 
             function Button:Lock()
                 Button.Locked = true
@@ -5976,19 +5938,30 @@ function UI:_BuildWindow(Config, startup)
                 Button:SetDesc(Button.Desc)
             end
 
-            ButtonTRG.MouseEnter:Connect(function() 
-                Utility:TweenObject(ButtonFrame, {BackgroundTransparency = Beeee.Parent and Beeee.Parent.Name == "GroupContent" and 0.85 or 0.15}, 0.1) 
+            local hovered = false
+            local function paintAction(pressed)
+                local over = hovered and not Button.Locked
+                local grouped = Beeee.Parent and Beeee.Parent.Name == "GroupContent"
+                local resting = grouped and 1 or Window.CardTransparency
+                Utility:TweenObject(cap, {BackgroundTransparency = pressed and 0.72 or over and 0.84 or 0.92}, 0.1)
+                Utility:TweenObject(ButtonFrame, {BackgroundTransparency = over and math.max(0,resting-0.12) or resting}, 0.1)
+            end
+            ButtonTRG.MouseEnter:Connect(function()
+                hovered = true
+                paintAction(false)
             end)
             ButtonTRG.MouseLeave:Connect(function()
-                Utility:TweenObject(ButtonFrame, {BackgroundTransparency = Beeee.Parent and Beeee.Parent.Name=="GroupContent" and 1 or Window.CardTransparency}, 0.1)
+                hovered = false
+                paintAction(false)
             end)
             ButtonTRG.MouseButton1Click:Connect(function()
                 if Button.Locked then return end
+                paintAction(true)
+                task.delay(0.12,function()
+                    if Beeee.Parent then paintAction(false) end
+                end)
                 spawn(function() pcall(Button.Callback) end)
                 if Config.Notify ~= false then NotifyAction(Button.Title, "Activated") end
-                Utility:TweenObject(ButtonFrame, {BackgroundTransparency = 1}, 0.1)
-                wait(0.1)
-                if Beeee.Parent then Utility:TweenObject(ButtonFrame, {BackgroundTransparency = Beeee.Parent.Name=="GroupContent" and 1 or Window.CardTransparency}, 0.1) end
             end)
 
             Utility:Search(Window, {Title = Button.Title, Desc = Button.Desc, Icon = "arrow-up-right",Type = "Button", TabTitle = Tab.Title, SelectFn = SelectTab, Frame = Beeee, RightScroll = RightScroll,})
@@ -7589,7 +7562,7 @@ function UI:_BuildWindow(Config, startup)
         Position = UDim2.new(0, 0, 0.5, 0),
         BackgroundColor3 = Color3.fromRGB(0, 0, 0),
         BackgroundTransparency = 0.2,
-        Text = "Jxngle",
+        Text = "AERO",
         TextTransparency = 0,
         ThemeID = {TextColor3 = "Accent"},
         TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -8088,7 +8061,7 @@ function UI:_BuildWindow(Config, startup)
         end)
         Fit()
     end
-        local choices = {"Monochrome", "Dark", "Midnight", "Mocha", "Crimson", "Afterglow", "Christmas", "Black & Yellow", "Jxngle"}
+        local choices = {"Monochrome", "Dark", "Midnight", "Mocha", "Crimson", "Afterglow", "Christmas", "Black & Yellow"}
     local function OpenAppearance()
         if appearance then appearance:Destroy(); appearance = nil; return end
         appearance = VexUI:Create("TextButton", {
@@ -8509,14 +8482,14 @@ function UI:_BuildWindow(Config, startup)
             Position=UDim2.new(0,13,1,-57),ZIndex=201,BackgroundTransparency=.3,
             ThemeID={BackgroundColor3="Outline"}})
         local brand = VexUI:Create("TextLabel", {
-            Name = "CompactBrand", Parent = Main, RichText = (Window.Name == "AERO" or Window.Name == "Jxngle"),
+            Name = "CompactBrand", Parent = Main, RichText = Window.Name == "AERO",
             Text = Window.Name,
             Position = UDim2.fromOffset(16, mid-14), Size = UDim2.fromOffset(106, 28),
             BackgroundTransparency = 1, TextSize = 20, Font = Enum.Font.GothamBold,
             TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 200, ThemeID = {TextColor3 = "Text"},
         })
-        if (Window.Name == "AERO" or Window.Name == "Jxngle") then
+        if Window.Name == "AERO" then
             local logo=Style.logo(Main,16,mid-13,26)
             logo.ZIndex=201
             for _,path in logo:GetChildren() do if path:IsA("Path2D") then path.ZIndex=201 end end
@@ -8587,7 +8560,7 @@ function UI:_BuildWindow(Config, startup)
             tray.Size = UDim2.fromOffset(width + 10, 34)
             local brandWidth = math.min(left - brand.Position.X.Offset - 9, self.SideBarWidth > 0 and self.SideBarWidth-42 or 108)
             brand.Size = UDim2.fromOffset(math.max(0,brandWidth),28)
-            brand.TextSize = (Window.Name=="AERO" or Window.Name=="Jxngle") and 24 or 18
+            brand.TextSize = Window.Name=="AERO" and 24 or 18
             brand.TextTransparency = brandWidth < 48 and 1 or 0
             return left
         end
@@ -8726,6 +8699,8 @@ function UI:_BuildWindow(Config, startup)
             local pinned=tab.Pinned
             local active=tab.Selected
             local glyphSize=pinned and headerIconSize or 16
+            -- Global Z ordering also applies to the paths inside the glyph.
+            row.ZIndex=203
             if not tab.DockGlyph then
                 local name=pageSymbols[tab.Title] or tab.Icon or "layers"
                 if type(tab.Icon)=="string" and tab.Icon:find("://",1,true) then
@@ -8736,10 +8711,10 @@ function UI:_BuildWindow(Config, startup)
                 end
             end
             local icon=tab.DockGlyph
-            row.ZIndex=203
+            icon.ZIndex=205
             row.TextButton.ZIndex=207
             row.UICorner.CornerRadius=UDim.new(0,6)
-            row.UIStroke.Transparency=active and .24 or 1
+            row.UIStroke.Transparency=1
             row.UIStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
             VexUI:AddThemeObject(row.UIStroke,{Color="ControlOutline"})
             VexUI:AddThemeObject(row,{BackgroundColor3=active and "NavSelected" or "NavHover"})
@@ -8748,30 +8723,30 @@ function UI:_BuildWindow(Config, startup)
             title.Text=VexUI:TranslateText(tab.Title)
             title.Visible=not pinned
             title.TextTransparency=0
-            title.Font=active and Enum.Font.BuilderSansBold or Enum.Font.BuilderSansMedium
+            title.Font=Enum.Font.BuilderSansMedium
             title.TextSize=15
             title.ZIndex=205
             title.TextWrapped=wide
             title.TextTruncate=Enum.TextTruncate.AtEnd
             title.UIPadding.PaddingLeft=UDim.new(0,34)
-            title.UIPadding.PaddingRight=UDim.new(0,wide and 21 or 10)
+            title.UIPadding.PaddingRight=UDim.new(0,8)
             VexUI:AddThemeObject(title,{TextColor3=active and "Text" or "NavIcon"})
             tab.HomeIndicator.Visible=active and wide and not pinned
             if pinned then
                 row.Size=UDim2.fromOffset(utilitySize,utilitySize)
                 icon.Position=UDim2.new(.5,-glyphSize/2,.5,-glyphSize/2)
             else
-                local textLimit=wide and self.SideBarWidth-78 or 1024
+                local textLimit=wide and math.max(1,self.SideBarWidth-65) or 1024
                 local cacheKey=title.Text.."/"..tostring(title.Font).."/"..tostring(textLimit)
                 if tab.LabelKey~=cacheKey then
                     local bounds=game:GetService("TextService"):GetTextSize(title.Text,15,title.Font,Vector2.new(textLimit,82))
                     local width=wide and self.SideBarWidth-23 or math.clamp(math.ceil(bounds.X)+49,90,260)
-                    local height=UserInputService.TouchEnabled and 38 or 30
+                    local height=UserInputService.TouchEnabled and 38 or 32
                     tab.RowSize=UDim2.fromOffset(width,math.max(height,bounds.Y+9))
                     tab.LabelKey=cacheKey
                 end
                 row.Size=tab.RowSize
-                icon.Position=UDim2.new(0,10,.5,-8)
+                icon.Position=UDim2.new(0,11,.5,-8)
             end
         end
         function Window:RenderDockNavigation(tab)
