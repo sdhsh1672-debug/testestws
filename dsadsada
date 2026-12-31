@@ -412,6 +412,32 @@ function G.icon(parent,name,x,y,size,color,thickness)
 		end
 		path:SetControlPoints(controls)
 	end
+	-- AERO_PATHS_SCROLL_FIX: hide Path2D holders while an ancestor ScrollingFrame is moving.
+	local ghostBound, ghostToken, ghostHidden, ghostRestore = false, 0, false, holder.Visible
+	local function bindGhost()
+		if ghostBound then return end
+		local ancestor = holder.Parent
+		while ancestor and ancestor ~= game do
+			if ancestor:IsA("ScrollingFrame") then
+				ghostBound = true
+				ancestor:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+					ghostToken += 1
+					local token = ghostToken
+					if not ghostHidden then ghostRestore = holder.Visible; ghostHidden = true end
+					holder.Visible = false
+					task.delay(0.12, function()
+						if token ~= ghostToken or not holder.Parent then return end
+						holder.Visible = ghostRestore
+						ghostHidden = false
+					end)
+				end)
+				return
+			end
+			ancestor = ancestor.Parent
+		end
+	end
+	bindGhost()
+	holder.AncestryChanged:Connect(function() if not ghostBound then bindGhost() end end)
 	return holder
 end
 
