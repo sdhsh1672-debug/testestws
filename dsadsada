@@ -2250,11 +2250,33 @@ if typeof(script) == "Instance" and script:IsA("LocalScript") then
 end
 
 local Style = makeStyle()
+-- AERO_UI_POLISH
 -- AERO_TAB_REDESIGN
 -- AERO_RASTER_ICONS: rasterize Lucide vector glyphs once with EditableImage.
 -- Single ImageLabel per icon: no Path2D ghosting on scroll and much lighter UI rendering.
 local iconRasterCache, iconRasterFailed = {}, false
+local DISCORD_ICON_MASK = "ad00011001200a000120011016000110014f018f01cf01ff01bf0a0001bf01ff01cf018f014f011010000140019f01ef05ff0150023f047f023f015005ff01ef019f01400c00011001df1aff01df01100a0001a01cff01a0090001301eff0140080001bf1eff01cf0700015020ff0160060001df20ff01cf0500014022ff0140040001a022ff01b00300011001ef23ff01200200016024ff0160020001c009ff01f001b0018001d00aff01d0018001b001f009ff01b0020001ef08ff01e001300300016008ff01600300013001e009ff013009ff01500500019006ff01a00500014009ff0140016009ff0600014006ff0140060001f008ff018001a008ff01c0070006ff0110060001c008ff01a001c008ff01ef0600014006ff0140060001ef08ff02c009ff01500500019006ff01900500014009ff01ef01cf09ff01df01300300015008ff01600300013001df15ff01ef019f017f01af0aff01bf017f019f01ef83ff01f008ff01c001b012ff01b001c008ff01e0016001f007ff01af0220017001d00cff01c00170022001af07ff01f00150012001c008ff019f0130011001400170018004c001800170014001100130019f08ff01b001100400014001e006ff01f001100e00012001f006ff01e001400800016001e004ff01801000018004ff01d001600c00014001a001f001d0120001d001f001a001401100012012000120aa00"
 local function buildRasterIcon(glyphName)
+    if glyphName == "discord" then
+        local assetService = game:GetService("AssetService")
+        local size = 40
+        local editable = assetService:CreateEditableImage({Size = Vector2.new(size, size)})
+        if not editable then return nil end
+        local pixels = buffer.create(size * size * 4)
+        local index = 0
+        for runHex, alphaHex in DISCORD_ICON_MASK:gmatch("(%x%x)(%x%x)") do
+            local run, alpha = tonumber(runHex, 16), tonumber(alphaHex, 16)
+            local pixel = 0xFFFFFF + alpha * 0x1000000
+            for _ = 1, run do
+                if index < size * size then
+                    buffer.writeu32(pixels, index * 4, pixel)
+                    index += 1
+                end
+            end
+        end
+        editable:WritePixelsBuffer(Vector2.zero, editable.Size, pixels)
+        return Content.fromObject(editable)
+    end
     local paths = glyphs[glyphName]
     if not paths then return nil end
     local assetService = game:GetService("AssetService")
@@ -2330,10 +2352,10 @@ local function installIcon(image, glyph)
         ["toggle-left"]="sliders", ["settings-2"]="settings", ["paintbrush"]="palette",
         ["monitor-cog"]="monitor", ["layout-grid"]="layers", ["shield-check"]="shield",
         ["circle-alert"]="info", ["cloud-sun"]="cloud", ["link-2"]="link", ["circle-dot"]="target",
-        ["download-cloud"]="download", ["footprints"]="footsteps", ["moon"]="sun", ["logo-discord"]="chat", ["messages-square"]="chat", ["refresh-cw"]="reset",
+        ["download-cloud"]="download", ["footprints"]="footsteps", ["moon"]="sun", ["logo-discord"]="discord", ["messages-square"]="chat", ["refresh-cw"]="reset",
     }
     local resolved = aliases[glyph] or glyph
-    if not glyphs[resolved] then resolved = "layers" end
+    if resolved ~= "discord" and not glyphs[resolved] then resolved = "layers" end
     if not iconRasterFailed then
         local cached = iconRasterCache[resolved]
         if cached == nil then
@@ -2350,6 +2372,7 @@ local function installIcon(image, glyph)
             return
         end
     end
+    if resolved == "discord" then resolved = "chat" end
     local art = Style.icon(image, resolved, 0, 0, 20, image.ImageColor3, 1.65)
     art.Name = "Vector"
     art.Size = UDim2.fromScale(1,1)
@@ -5445,11 +5468,9 @@ function UI:_BuildWindow(Config, startup)
 
     function Window:Tab(Config, tabParent)
         if Window.NavigationStyle=="Adaptive" then
-            -- Keep the caller's page order. The desktop list and the mobile dock share these entries.
+            -- Keep the caller's page order and category groups for the shared desktop/mobile list.
             Config=table.clone(Config)
-            Config.Group=nil
-            Config.GroupOrder=nil
-            if not Config.Pinned then Config.Order=#Window.TabList+1 end
+            if not Config.Pinned and Config.Order == nil then Config.Order=#Window.TabList+1 end
         end
         local Tab = {
             Title = Config.Title or "Tab",
@@ -5467,14 +5488,14 @@ function UI:_BuildWindow(Config, startup)
                 Name="NavSection_"..Config.Group,Parent=Window.DockNavigation or LeftScroll,BackgroundTransparency=0.97,
                 AutoButtonColor=false,BorderSizePixel=0,
                 Size=UDim2.new(1,-10,0,38),LayoutOrder=sectionOrder*100,
-                Text=Config.Group,TextSize=12,TextTransparency=0,
+                Text=Window.NavigationStyle=="Adaptive" and string.upper(tostring(Config.Group)) or Config.Group,TextSize=11,TextTransparency=0,
                 FontFace=Font.new("rbxasset://fonts/families/GothamSSm.json",Enum.FontWeight.SemiBold,Enum.FontStyle.Normal),
                 TextXAlignment=Enum.TextXAlignment.Left,ZIndex=5,
-                ThemeID={TextColor3="Text",BackgroundColor3="Text"},
+                ThemeID={TextColor3="Muted",BackgroundColor3="Text"},
             },{
                 VexUI:Create("UICorner",{CornerRadius=UDim.new(0,9)}),
                 VexUI:Create("UIStroke",{Thickness=1,Transparency=0.9,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,ThemeID={Color="Outline"}}),
-                VexUI:Create("UIPadding",{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)}),
+                VexUI:Create("UIPadding",{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,26)}),
             })
             local state={Header=section,Group=Config.Group,Expanded=false,Hovered=false,Rows={},Tabs={}}
             Window.NavigationSections[Config.Group]=state
@@ -5491,15 +5512,30 @@ function UI:_BuildWindow(Config, startup)
                     ThemeID={BackgroundColor3="Muted"},
                 },{VexUI:Create("UICorner",{CornerRadius=UDim.new(1,0)})})
             end
+            state.Arrow=arrow
             if Window.Layout == "Compact" then
-                section.Size = UDim2.new(1, 0, 0, UserInputService.TouchEnabled and 36 or 32)
-                section.TextSize = 12
-                section.UICorner.CornerRadius = UDim.new(0, 4)
-                section.UIStroke.Transparency = 1
+                local adaptive=Window.NavigationStyle=="Adaptive"
+                local navWide=not adaptive or Window.SideBarWidth>0
+                section.Size=adaptive and (navWide and UDim2.new(1,-8,0,30) or UDim2.fromOffset(92,28)) or UDim2.new(1, 0, 0, UserInputService.TouchEnabled and 36 or 32)
+                section.TextSize=adaptive and 11 or 12
+                section.UICorner.CornerRadius=UDim.new(0,adaptive and 6 or 4)
+                section.UIStroke.Transparency=1
+                if adaptive then
+                    section.UIPadding.PaddingLeft=UDim.new(0,navWide and 10 or 6)
+                    section.UIPadding.PaddingRight=UDim.new(0,navWide and 26 or 6)
+                    section.TextXAlignment=navWide and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+                    if navWide then
+                        arrow.Visible=true
+                        arrow.AnchorPoint=Vector2.new(1,0.5)
+                        arrow.Position=UDim2.new(1,-10,0.5,0)
+                    else
+                        arrow.Visible=false
+                    end
+                end
             end
             function state:Render()
                 if Window.Layout == "Compact" then
-                    section.BackgroundTransparency = self.Hovered and 0.7 or 1
+                    section.BackgroundTransparency = self.Hovered and 0.84 or 1
                     section.UIStroke.Transparency = 1
                     VexUI:AddThemeObject(section, {BackgroundColor3 = "ElementColor", TextColor3 = self.Expanded and "Text" or "Muted"})
                     return
@@ -5509,6 +5545,12 @@ function UI:_BuildWindow(Config, startup)
                 VexUI:AddThemeObject(section.UIStroke,{Color=self.Expanded and "Accent" or "Outline"})
             end
             function state:SetExpanded(expanded)
+                expanded = expanded == true
+                if expanded and Window.NavigationStyle == "Adaptive" then
+                    for _, other in pairs(Window.NavigationSections or {}) do
+                        if other ~= self and other.Expanded and other.SetExpanded then other:SetExpanded(false) end
+                    end
+                end
                 self.Expanded=expanded
                 Utility:TweenObject(arrow,{Rotation=expanded and 90 or 0},0.12)
                 for _,row in ipairs(self.Rows) do row.Visible=expanded end
@@ -5519,7 +5561,7 @@ function UI:_BuildWindow(Config, startup)
             end)
             section.MouseEnter:Connect(function()state.Hovered=true;state:Render()end)
             section.MouseLeave:Connect(function()state.Hovered=false;state:Render()end)
-            if Config.GroupIcon then
+            if Config.GroupIcon and Window.NavigationStyle ~= "Adaptive" then
                 section.UIPadding.PaddingLeft=UDim.new(0,32)
                 VexUI:Create("ImageLabel",{
                     Name="SectionIcon",Parent=section,BackgroundTransparency=1,
@@ -5655,7 +5697,11 @@ function UI:_BuildWindow(Config, startup)
             end
         end
         Tab.NavigationFrame, Tab.NavigationTitle, Tab.NavigationIcon = TabBack, TabTitle, nil
-        if Config.Group then table.insert(Window.NavigationSections[Config.Group].Tabs, Tab) end
+        if Config.Group and Window.NavigationSections[Config.Group] then
+            local navigationSection = Window.NavigationSections[Config.Group]
+            table.insert(navigationSection.Tabs, Tab)
+            Tab.NavigationSection = navigationSection
+        end
         Tab.RenderNavigation(false)
         
         local ElementFrame = VexUI:Create("Frame", {
@@ -8725,6 +8771,24 @@ function UI:_BuildWindow(Config, startup)
                 dock.UIListLayout.Padding=UDim.new(0,wide and 2 or 4)
                 dock.UIPadding.PaddingLeft=UDim.new(0,1)
                 dock.UIPadding.PaddingRight=UDim.new(0,wide and 9 or 2)
+                if self.NavigationStyle == "Adaptive" and self.NavigationSections then
+                    for _,sectionState in pairs(self.NavigationSections) do
+                        local header=sectionState.Header
+                        if header then
+                            header.Size=wide and UDim2.new(1,-8,0,30) or UDim2.fromOffset(92,28)
+                            header.TextSize=11
+                            header.TextXAlignment=wide and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+                            header.UIPadding.PaddingLeft=UDim.new(0,wide and 10 or 6)
+                            header.UIPadding.PaddingRight=UDim.new(0,wide and 26 or 6)
+                            local arrow=sectionState.Arrow
+                            if arrow then
+                                arrow.Visible=wide
+                                arrow.AnchorPoint=Vector2.new(1,0.5)
+                                arrow.Position=UDim2.new(1,-10,0.5,0)
+                            end
+                        end
+                    end
+                end
                 for _,tab in ipairs(self.TabList) do self:PaintDockTab(tab) end
             end
         end
@@ -8775,7 +8839,7 @@ function UI:_BuildWindow(Config, startup)
                 button.Size = UDim2.fromOffset(utilitySize, utilitySize)
                 button.ZIndex = 204
                 button.Visible = true
-                Window:SetControlIcon(button, ({AppearanceButton="palette", SettingsButton="settings", DiscordButton="link"})[spec[1]], "ToolbarIcon|Text")
+                Window:SetControlIcon(button, ({AppearanceButton="palette", SettingsButton="settings", DiscordButton="geist:logo-discord"})[spec[1]], "ToolbarIcon|Text")
                 Window:AttachDockHint(button, spec[2])
             end
         end
@@ -8786,6 +8850,9 @@ function UI:_BuildWindow(Config, startup)
             local wide=self.SideBarWidth>0
             local pinned=tab.Pinned
             local active=tab.Selected
+            if active and tab.NavigationSection and not tab.NavigationSection.Expanded then
+                tab.NavigationSection:SetExpanded(true)
+            end
             row.ZIndex=203
             row.TextButton.ZIndex=207
             row.UICorner.CornerRadius=UDim.new(0,6)
