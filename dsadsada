@@ -2250,6 +2250,77 @@ if typeof(script) == "Instance" and script:IsA("LocalScript") then
 end
 
 local Style = makeStyle()
+-- AERO_TAB_REDESIGN
+-- AERO_RASTER_ICONS: rasterize Lucide vector glyphs once with EditableImage.
+-- Single ImageLabel per icon: no Path2D ghosting on scroll and much lighter UI rendering.
+local iconRasterCache, iconRasterFailed = {}, false
+local function buildRasterIcon(glyphName)
+    local paths = glyphs[glyphName]
+    if not paths then return nil end
+    local assetService = game:GetService("AssetService")
+    local size = 40
+    local pad = 2
+    local scale = (size - pad * 2) / 24
+    local radius = 1.7 * (size / 16) * 0.5
+    local coverage = table.create(size * size, 0)
+    local function stamp(x1, y1, x2, y2)
+        local minX = math.max(0, math.floor(math.min(x1, x2) - radius - 1))
+        local maxX = math.min(size - 1, math.ceil(math.max(x1, x2) + radius + 1))
+        local minY = math.max(0, math.floor(math.min(y1, y2) - radius - 1))
+        local maxY = math.min(size - 1, math.ceil(math.max(y1, y2) + radius + 1))
+        local dx, dy = x2 - x1, y2 - y1
+        local len2 = dx * dx + dy * dy
+        for y = minY, maxY do
+            local py = y + 0.5
+            for x = minX, maxX do
+                local px = x + 0.5
+                local t = 0
+                if len2 > 0 then
+                    t = math.clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1)
+                end
+                local cx, cy = x1 + dx * t, y1 + dy * t
+                local dist = math.sqrt((px - cx) ^ 2 + (py - cy) ^ 2)
+                local cov = math.clamp(radius + 0.5 - dist, 0, 1)
+                local index = y * size + x + 1
+                if cov > coverage[index] then coverage[index] = cov end
+            end
+        end
+    end
+    for _, path in ipairs(paths) do
+        for i = 1, #path - 1 do
+            local p1, p2 = path[i], path[i + 1]
+            local x1, y1 = pad + p1[1] * scale, pad + p1[2] * scale
+            local x2, y2 = pad + p2[1] * scale, pad + p2[2] * scale
+            local ox, oy = (p1[5] or 0) * scale, (p1[6] or 0) * scale
+            local ix, iy = (p2[3] or 0) * scale, (p2[4] or 0) * scale
+            if ox == 0 and oy == 0 and ix == 0 and iy == 0 then
+                stamp(x1, y1, x2, y2)
+            else
+                local c1x, c1y = x1 + ox, y1 + oy
+                local c2x, c2y = x2 + ix, y2 + iy
+                local prevX, prevY = x1, y1
+                for step = 1, 10 do
+                    local t = step / 10
+                    local u = 1 - t
+                    local bx = u * u * u * x1 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x2
+                    local by = u * u * u * y1 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y2
+                    stamp(prevX, prevY, bx, by)
+                    prevX, prevY = bx, by
+                end
+            end
+        end
+    end
+    local editable = assetService:CreateEditableImage({Size = Vector2.new(size, size)})
+    if not editable then return nil end
+    local pixels = buffer.create(size * size * 4)
+    for index = 1, size * size do
+        local alpha = math.clamp(math.floor(coverage[index] * 255 + 0.5), 0, 255)
+        buffer.writeu32(pixels, (index - 1) * 4, 0xFFFFFF + alpha * 0x1000000)
+    end
+    editable:WritePixelsBuffer(Vector2.zero, editable.Size, pixels)
+    return Content.fromObject(editable)
+end
+
 local function installIcon(image, glyph)
     local aliases = {
         ["ruler"]="reach", ["house"]="home", ["gamepad-2"]="gamepad", ["user-round"]="user",
@@ -2263,6 +2334,22 @@ local function installIcon(image, glyph)
     }
     local resolved = aliases[glyph] or glyph
     if not glyphs[resolved] then resolved = "layers" end
+    if not iconRasterFailed then
+        local cached = iconRasterCache[resolved]
+        if cached == nil then
+            local ok, result = pcall(buildRasterIcon, resolved)
+            cached = ok and result or false
+            iconRasterCache[resolved] = cached
+            if not cached then iconRasterFailed = true end
+        end
+        if cached then
+            local oldVector = image:FindFirstChild("Vector")
+            if oldVector then oldVector:Destroy() end
+            image.Image = ""
+            image.ImageContent = cached
+            return
+        end
+    end
     local art = Style.icon(image, resolved, 0, 0, 20, image.ImageColor3, 1.65)
     art.Name = "Vector"
     art.Size = UDim2.fromScale(1,1)
@@ -5519,30 +5606,10 @@ function UI:_BuildWindow(Config, startup)
                 PaddingRight = UDim.new(0,8)
             })
         })
-        local TabIcon
-        if Tab.Icon and Window.NavigationStyle~="Adaptive" then
-            TabIcon = VexUI:Create("ImageLabel", {
-                AnchorPoint = Vector2.new(0, 0.5),
-                Image = GetIcon(Tab.Icon),
-                BackgroundTransparency = 1,
-                Position = UDim2.new(0, 12, 0.5, 0),
-                BorderColor3 = Color3.new(0, 0, 0),
-                Size = UDim2.new(0, 16, 0, 16),
-                BorderSizePixel = 0,
-                ZIndex = 5,
-                Parent = TabBack,
-                ThemeID = {
-                    ImageColor3 = "Tab.IconColor|IconColor"
-                }
-            })
-            TabTitle.UIPadding.PaddingLeft = UDim.new(0,36)
-        end
+        local TabIcon = nil
         TabBack.BackgroundTransparency = 1
         TabTitle.TextTransparency = 0.3
         TabBack.UIStroke.Transparency = 1
-        if TabIcon then
-            TabIcon.ImageTransparency = 0.3
-        end
         Tab.Selected=false
         Tab.Hovered=false
         if Config.SidebarHome and Window.NavigationStyle~="Adaptive" then
@@ -5552,10 +5619,9 @@ function UI:_BuildWindow(Config, startup)
             TabTitle.TextSize=12
             TabTitle.FontFace=Font.new("rbxasset://fonts/families/GothamSSm.json",Enum.FontWeight.SemiBold,Enum.FontStyle.Normal)
             TabTitle.UIPadding.PaddingLeft=UDim.new(0,32)
-            if TabIcon then TabIcon.Size=UDim2.fromOffset(14,14);TabIcon.Position=UDim2.new(0,10,0.5,0) end
             Tab.HomeIndicator=VexUI:Create("Frame",{
-                Parent=TabBack,AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-12,0.5,0),
-                Size=UDim2.fromOffset(2,12),BorderSizePixel=0,ZIndex=5,Visible=false,
+                Name="ActiveDot",Parent=TabBack,AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-12,0.5,0),
+                Size=UDim2.fromOffset(6,6),BorderSizePixel=0,ZIndex=6,Visible=false,
                 BackgroundColor3=Color3.fromRGB(255,255,255),
             },{VexUI:Create("UICorner",{CornerRadius=UDim.new(1,0)})})
         end
@@ -5564,15 +5630,10 @@ function UI:_BuildWindow(Config, startup)
             if Window.NavigationStyle == "Adaptive" then Window:PaintDockTab(Tab); return end
             TabTitle.Text=Tab.Title
             if Tab.HomeIndicator then Tab.HomeIndicator.Visible=Tab.Selected end
-            Utility:TweenObject(TabBack,{BackgroundTransparency=Config.SidebarHome and (Tab.Hovered and 0.9 or Tab.Selected and 0.94 or 0.97) or (Tab.Selected and 0.86 or Tab.Hovered and 0.95 or 1)},0.12)
-            Utility:TweenObject(TabBack.UIStroke,{Transparency=Config.SidebarHome and (Tab.Hovered and 0.65 or Tab.Selected and 0.75 or 0.9) or (Tab.Selected and 0.78 or Tab.Hovered and 0.92 or 1)},0.12)
-            VexUI:AddThemeObject(TabBack.UIStroke,{Color=Tab.Selected and "Accent" or "Outline"})
-            VexUI:AddThemeObject(TabTitle,{TextColor3=Tab.Selected and "Text" or "Muted"})
-            Utility:TweenObject(TabTitle,{TextTransparency=Tab.Selected and 0 or Tab.Hovered and 0 or 0.12},0.12)
-            if TabIcon then
-                VexUI:AddThemeObject(TabIcon,{ImageColor3=Tab.Selected and "Text" or "Tab.IconColor|IconColor"})
-                Utility:TweenObject(TabIcon,{ImageTransparency=Tab.Selected and 0 or Tab.Hovered and 0.1 or 0.35},0.12)
-            end
+            Utility:TweenObject(TabBack,{BackgroundTransparency=Config.SidebarHome and (Tab.Hovered and 0.9 or 0.97) or (Tab.Hovered and 0.95 or 1)},0.12)
+            Utility:TweenObject(TabBack.UIStroke,{Transparency=1},0.12)
+            VexUI:AddThemeObject(TabTitle,{TextColor3=Tab.Selected and "Text" or (Tab.Hovered and "Text" or "Muted")})
+            Utility:TweenObject(TabTitle,{TextTransparency=Tab.Selected and 0 or Tab.Hovered and 0.05 or 0.25},0.12)
         end
         TabBack.TextButton.MouseEnter:Connect(function()Tab.Hovered=true;Tab.RenderNavigation()end)
         TabBack.TextButton.MouseLeave:Connect(function()Tab.Hovered=false;Tab.RenderNavigation()end)
@@ -5587,13 +5648,13 @@ function UI:_BuildWindow(Config, startup)
             TabTitle.TextSize = 12
             if Window.NavigationStyle=="Adaptive" then
                 Tab.HomeIndicator=VexUI:Create("Frame",{
-                    Name="Current",Parent=TabBack,AnchorPoint=Vector2.new(.5,.5),
-                    Position=UDim2.new(0,3,.5,0),Size=UDim2.fromOffset(3,16),Visible=false,
-                    ZIndex=206,ThemeID={BackgroundColor3="Accent"},
+                    Name="ActiveDot",Parent=TabBack,AnchorPoint=Vector2.new(1,0.5),
+                    Position=UDim2.new(1,-12,0.5,0),Size=UDim2.fromOffset(6,6),BorderSizePixel=0,Visible=false,
+                    ZIndex=208,BackgroundColor3=Color3.fromRGB(255,255,255),
                 },{VexUI:Create("UICorner",{CornerRadius=UDim.new(1,0)})})
             end
         end
-        Tab.NavigationFrame, Tab.NavigationTitle, Tab.NavigationIcon = TabBack, TabTitle, TabIcon
+        Tab.NavigationFrame, Tab.NavigationTitle, Tab.NavigationIcon = TabBack, TabTitle, nil
         if Config.Group then table.insert(Window.NavigationSections[Config.Group].Tabs, Tab) end
         Tab.RenderNavigation(false)
         
@@ -8720,59 +8781,47 @@ function UI:_BuildWindow(Config, startup)
         end
         Window:LayoutCompactHeader()
         function Window:PaintDockTab(tab)
+            -- AERO_TAB_REDESIGN: plain text tabs with a white dot on the active tab.
             local row,title=tab.NavigationFrame,tab.NavigationTitle
             local wide=self.SideBarWidth>0
             local pinned=tab.Pinned
             local active=tab.Selected
-            local glyphSize=pinned and headerIconSize or 16
-            -- Global Z ordering also applies to the paths inside the glyph.
             row.ZIndex=203
-            if not tab.DockGlyph then
-                local name=pageSymbols[tab.Title] or tab.Icon or "layers"
-                if type(tab.Icon)=="string" and tab.Icon:find("://",1,true) then
-                    tab.DockGlyph=VexUI:Create("ImageLabel",{Parent=row,Name="ControlIcon",Image=tab.Icon,
-                        BackgroundTransparency=1,Size=UDim2.fromOffset(glyphSize,glyphSize),ZIndex=205})
-                else
-                    tab.DockGlyph=self:SetControlIcon(row,name,"NavIcon",glyphSize)
-                end
-            end
-            local icon=tab.DockGlyph
-            icon.ZIndex=205
             row.TextButton.ZIndex=207
             row.UICorner.CornerRadius=UDim.new(0,6)
             row.UIStroke.Transparency=1
             row.UIStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-            VexUI:AddThemeObject(row.UIStroke,{Color="ControlOutline"})
-            VexUI:AddThemeObject(row,{BackgroundColor3=active and "NavSelected" or "NavHover"})
-            row.BackgroundTransparency=(active or tab.Hovered) and 0 or 1
-            self:SetGlyphTint(icon,active and "Text" or "NavIcon")
+            VexUI:AddThemeObject(row,{BackgroundColor3="NavHover"})
+            row.BackgroundTransparency=(not active and tab.Hovered) and 0.45 or 1
             title.Text=VexUI:TranslateText(tab.Title)
-            title.Visible=not pinned
+            title.Visible=true
             title.TextTransparency=0
             title.Font=Enum.Font.BuilderSansMedium
             title.TextSize=15
             title.ZIndex=205
             title.TextWrapped=wide
             title.TextTruncate=Enum.TextTruncate.AtEnd
-            title.UIPadding.PaddingLeft=UDim.new(0,34)
-            title.UIPadding.PaddingRight=UDim.new(0,8)
-            VexUI:AddThemeObject(title,{TextColor3=active and "Text" or "NavIcon"})
-            tab.HomeIndicator.Visible=active and wide and not pinned
+            title.TextXAlignment=Enum.TextXAlignment.Left
+            title.UIPadding.PaddingLeft=UDim.new(0,14)
+            title.UIPadding.PaddingRight=UDim.new(0,24)
+            VexUI:AddThemeObject(title,{TextColor3=active and "Text" or (tab.Hovered and "Text" or "NavIcon")})
+            if tab.HomeIndicator then
+                tab.HomeIndicator.Visible=active and not pinned
+                tab.HomeIndicator.ZIndex=208
+            end
             if pinned then
                 row.Size=UDim2.fromOffset(utilitySize,utilitySize)
-                icon.Position=UDim2.new(.5,-glyphSize/2,.5,-glyphSize/2)
             else
-                local textLimit=wide and math.max(1,self.SideBarWidth-65) or 1024
+                local textLimit=wide and math.max(1,self.SideBarWidth-52) or 1024
                 local cacheKey=title.Text.."/"..tostring(title.Font).."/"..tostring(textLimit)
                 if tab.LabelKey~=cacheKey then
                     local bounds=game:GetService("TextService"):GetTextSize(title.Text,15,title.Font,Vector2.new(textLimit,82))
-                    local width=wide and self.SideBarWidth-23 or math.clamp(math.ceil(bounds.X)+49,90,260)
+                    local width=wide and self.SideBarWidth-23 or math.clamp(math.ceil(bounds.X)+58,90,260)
                     local height=UserInputService.TouchEnabled and 38 or 32
                     tab.RowSize=UDim2.fromOffset(width,math.max(height,bounds.Y+9))
                     tab.LabelKey=cacheKey
                 end
                 row.Size=tab.RowSize
-                icon.Position=UDim2.new(0,11,.5,-8)
             end
         end
         function Window:RenderDockNavigation(tab)
